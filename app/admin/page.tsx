@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Check, Clock3, Edit3, LogOut, Plus, RefreshCw, ShieldCheck, Trash2, Users, X } from "lucide-react";
 
 type Member = { id: string; name: string; email: string; isActive: boolean; createdAt: string };
@@ -99,7 +100,7 @@ export default function AdminPage() {
   }
 
   return <main className="admin-shell">
-    <aside className="admin-sidebar"><a href="/" className="admin-brand">HARPOON <span>INNOVATION</span></a><p className="admin-sidebar-label">WORKSPACE</p>
+    <aside className="admin-sidebar"><Link href="/" className="admin-brand">HARPOON <span>INNOVATION</span></Link><p className="admin-sidebar-label">WORKSPACE</p>
       <button className={tab === "overview" ? "admin-nav active" : "admin-nav"} onClick={() => setTab("overview")}><ShieldCheck size={17} /> Overview</button>
       <button className={tab === "members" ? "admin-nav active" : "admin-nav"} onClick={() => setTab("members")}><Users size={17} /> Members <span>{stats.members}</span></button>
       <button className={tab === "reviews" ? "admin-nav active" : "admin-nav"} onClick={() => setTab("reviews")}><Check size={17} /> Reviews <span>{stats.pendingReviews}</span></button>
