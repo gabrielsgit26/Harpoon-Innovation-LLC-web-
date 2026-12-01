@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, ArrowUpRight, BadgeCheck, BrainCircuit, CalendarDays, Check, ChevronDown, Code2, Cpu, Globe2, Layers3, Mail, Menu, MessageSquareQuote, Network, ShieldCheck, Sparkles, Star, Target, Users, X, Zap } from "lucide-react";
 
 const services = [
@@ -46,7 +46,7 @@ export default function Home() {
   const email = "hello@harpooninnovation.com";
   const reviewAverage = useMemo(() => reviews.length ? (reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length).toFixed(1) : null, [reviews]);
 
-  function submitBooking(event: React.FormEvent<HTMLFormElement>) {
+  function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const subject = encodeURIComponent("Introductory call request — " + booking.topic);
     const body = encodeURIComponent(
@@ -58,7 +58,7 @@ export default function Home() {
     setNotice("Your email app should open with your meeting request. Send the message to complete your request.");
   }
 
-  function submitReview(event: React.FormEvent<HTMLFormElement>) {
+  function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const item = { ...reviewForm, date: new Date().toLocaleDateString() };
     setReviews(current => [item, ...current]);
