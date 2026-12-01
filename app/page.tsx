@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, ArrowUpRight, BadgeCheck, BrainCircuit, CalendarDays, Check, ChevronDown, Code2, Cpu, Globe2, Layers3, Mail, Menu, MessageSquareQuote, Network, ShieldCheck, Sparkles, Star, Target, Users, X, Zap } from "lucide-react";
 
 const services = [
@@ -42,6 +42,7 @@ export default function Home() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [booking, setBooking] = useState({ name: "", email: "", company: "", topic: "AI training & evaluation", date: "", time: "", details: "" });
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const reviewAverage = useMemo(() => reviews.length ? (reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length).toFixed(1) : null, [reviews]);
@@ -67,13 +68,36 @@ export default function Home() {
     }
   }
 
-  function submitReview(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    fetch("/api/reviews")
+      .then(async response => {
+        if (!response.ok) throw new Error("Reviews unavailable");
+        const data = await response.json() as { reviews: Array<{ id: string; name: string; role: string; rating: number; message: string; createdAt: string }> };
+        setReviews(data.reviews.map(item => ({ name: item.name, role: item.role, rating: item.rating, message: item.message, date: new Date(item.createdAt).toLocaleDateString() })));
+      })
+      .catch(() => setNotice("Reviews are temporarily unavailable. Please try again later."));
+  }, []);
+
+  async function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const item = { ...reviewForm, date: new Date().toLocaleDateString() };
-    setReviews(current => [item, ...current]);
-    setReviewForm({ name: "", role: "", rating: 5, message: "" });
-    setReviewOpen(false);
-    setNotice("Thanks for sharing your feedback. This preview displays your review in this browser session only; connect a database before launch to publish reviews for everyone.");
+    setReviewSubmitting(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reviewForm)
+      });
+      const result = await response.json() as { error?: string; message?: string };
+      if (!response.ok) throw new Error(result.error || "We could not submit your review.");
+      setReviewForm({ name: "", role: "", rating: 5, message: "" });
+      setReviewOpen(false);
+      setNotice(result.message || "Thank you. Your review is awaiting approval.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "We could not submit your review. Please try again.");
+    } finally {
+      setReviewSubmitting(false);
+    }
   }
 
   const closeMenu = () => setMenuOpen(false);
@@ -130,7 +154,7 @@ export default function Home() {
       <section className="section reviews-section" id="reviews"><div className="section-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> TRUST & FEEDBACK</div><h2>Good work speaks.<br /><span>Feedback makes it better.</span></h2></div><p>We believe in transparent collaboration. Reviews help future clients understand what it’s like to work with our specialists.</p></div>
         <div className="reviews-panel"><div className="reviews-summary"><div className="review-stars">{[1,2,3,4,5].map(n => <Star key={n} size={17} fill="currentColor" />)}</div><strong>{reviewAverage ?? "—"}</strong><span>{reviews.length ? reviews.length + " review(s) in this preview" : "Client reviews are coming soon"}</span><p>Have you worked with our team? Share an honest review to help others make an informed choice.</p><button className="button button-primary" onClick={() => setReviewOpen(!reviewOpen)}>{reviewOpen ? "Close review form" : "Write a review"} <ArrowUpRight size={16} /></button></div><div className="review-content">{reviews.length ? reviews.map((review, index) => <article className="review-card" key={review.name + review.date + index}><div className="review-card-top"><div className="review-avatar">{review.name.slice(0,1).toUpperCase()}</div><div><strong>{review.name}</strong><span>{review.role || "Client"} · {review.date}</span></div><div className="review-stars small">{[1,2,3,4,5].map(n => <Star key={n} size={13} fill={n <= review.rating ? "currentColor" : "none"} />)}</div></div><p>“{review.message}”</p></article>) : <div className="empty-reviews"><div className="empty-quote"><MessageSquareQuote size={24} /></div><h3>Your experience matters.</h3><p>We’re building a culture of accountability and continuous improvement. Be among the first to share feedback.</p><span>NO PUBLISHED REVIEWS YET</span></div>}</div></div>
         {notice.startsWith("Thanks for sharing") && <p className="review-notice" role="status">{notice}</p>}
-        {reviewOpen && <form className="review-form" onSubmit={submitReview}><div className="form-heading"><h3>Share your experience</h3><p>Reviews are shown in this browser preview only until a database is connected.</p></div><div className="form-grid"><label>Your name<input required value={reviewForm.name} onChange={e => setReviewForm({...reviewForm,name:e.target.value})} placeholder="Name" /></label><label>How did you work with us?<input value={reviewForm.role} onChange={e => setReviewForm({...reviewForm,role:e.target.value})} placeholder="e.g. AI evaluation project" /></label></div><label className="rating-label">Your rating <span className="rating-picker">{[1,2,3,4,5].map(n => <button type="button" key={n} onClick={() => setReviewForm({...reviewForm,rating:n})} aria-label={n + " stars"}><Star size={21} fill={n <= reviewForm.rating ? "currentColor" : "none"} /></button>)}</span></label><label>Your review<textarea required minLength={12} rows={4} value={reviewForm.message} onChange={e => setReviewForm({...reviewForm,message:e.target.value})} placeholder="Tell us what went well and what could be improved..." /></label><button className="button button-primary" type="submit">Submit review <ArrowRight size={16} /></button></form>}
+        {reviewOpen && <form className="review-form" onSubmit={submitReview}><div className="form-heading"><h3>Share your experience</h3><p>Your review will be checked by our team before it appears publicly.</p></div><div className="form-grid"><label>Your name<input required value={reviewForm.name} onChange={e => setReviewForm({...reviewForm,name:e.target.value})} placeholder="Name" /></label><label>How did you work with us?<input value={reviewForm.role} onChange={e => setReviewForm({...reviewForm,role:e.target.value})} placeholder="e.g. AI evaluation project" /></label></div><label className="rating-label">Your rating <span className="rating-picker">{[1,2,3,4,5].map(n => <button type="button" key={n} onClick={() => setReviewForm({...reviewForm,rating:n})} aria-label={n + " stars"}><Star size={21} fill={n <= reviewForm.rating ? "currentColor" : "none"} /></button>)}</span></label><label>Your review<textarea required minLength={12} rows={4} value={reviewForm.message} onChange={e => setReviewForm({...reviewForm,message:e.target.value})} placeholder="Tell us what went well and what could be improved..." /></label><button className="button button-primary" type="submit" disabled={reviewSubmitting}>{reviewSubmitting ? "Submitting…" : "Submit review"} <ArrowRight size={16} /></button></form>}
       </section>
 
       <section className="faq-section" id="faq"><div className="section faq-inner"><div className="faq-intro"><div className="eyebrow"><span className="eyebrow-line" /> GOOD TO KNOW</div><h2>Questions, <span>answered.</span></h2><p>Have something else in mind? We’re happy to talk through your project and help you figure out the next step.</p><a href="mailto:support@harpooninnovation.com" className="text-link">Ask us directly <ArrowUpRight size={16} /></a></div><div className="faq-list">{faqs.map((faq,index) => <div className={"faq-item " + (activeFaq===index ? "active" : "")} key={faq.q}><button onClick={() => setActiveFaq(activeFaq===index ? null : index)}><span>{faq.q}</span><ChevronDown size={19} /></button>{activeFaq===index && <p>{faq.a}</p>}</div>)}</div></div></section>
